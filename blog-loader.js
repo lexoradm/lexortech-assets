@@ -23,7 +23,7 @@
  *
  * CONFIGURACIÓN:
  * Antes de subir este archivo a producción, actualizá el valor de
- * BLOG_CONFIG.apiBase más abajo con el dominio final del sitio.
+ * BLOG_CONFIG.siteBase más abajo con el dominio final del sitio.
  */
 (function () {
   'use strict';
@@ -31,10 +31,23 @@
   // ------------------------------------------------------------
   // CONFIGURACIÓN — actualizar acá cuando cambie el dominio
   // ------------------------------------------------------------
+  // NOTA: se usa el formato "?rest_route=" en vez del formato
+  // "bonito" /wp-json/wp/v2/... porque en este servidor las reglas
+  // de reescritura de URLs (rewrite rules) no están andando bien
+  // para esa ruta específica (daba 404), algo común en instalaciones
+  // dentro de una subcarpeta. El formato ?rest_route= es una forma
+  // alternativa, igual de válida, que WordPress siempre entiende sin
+  // depender de esas reglas de reescritura.
   var BLOG_CONFIG = {
-    apiBase: 'https://learning.lexortech.com/site-0-homelexorsite/wp-json/wp/v2/',
+    siteBase: 'https://learning.lexortech.com/site-0-homelexorsite/',
     postsPerPage: 12
   };
+
+  function buildApiUrl(route, extraParams) {
+    var url = BLOG_CONFIG.siteBase + '?rest_route=' + route;
+    if (extraParams) url += '&' + extraParams;
+    return url;
+  }
 
   // Colores fijos para etiquetas conocidas. Cualquier etiqueta
   // nueva que no esté acá usa el estilo por defecto (borde negro,
@@ -239,7 +252,7 @@
     var grid = document.getElementById('blogGrid');
     if (!grid) return; // el contenedor no está en esta página, no hacer nada
 
-    var url = BLOG_CONFIG.apiBase + 'posts?_embed&per_page=100';
+    var url = buildApiUrl('/wp/v2/posts', '_embed&per_page=100');
     fetch(url)
       .then(function (res) {
         if (!res.ok) throw new Error('HTTP ' + res.status);
