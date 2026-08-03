@@ -104,15 +104,19 @@
   // Refuerza visualmente cuál filtro está activo (además de la
   // clase .active-pill): como cada píldora ya trae su propio color
   // de fondo puesto por JS, la clase sola no alcanza para notarse.
-  // Agregamos un anillo/sombra que sí se ve sin importar el color.
+  // Usamos "outline" (no "box-shadow") porque el contenedor de
+  // filtros tiene overflow:auto, que recorta el box-shadow pero
+  // nunca el outline.
   function markActiveFilterPill(track, activePill) {
     track.querySelectorAll('.filter-pill').forEach(function (p) {
       p.classList.remove('active-pill');
-      p.style.boxShadow = 'none';
+      p.style.outline = 'none';
+      p.style.outlineOffset = '0';
       p.style.transform = 'scale(1)';
     });
     activePill.classList.add('active-pill');
-    activePill.style.boxShadow = '0 0 0 2px #000';
+    activePill.style.outline = '3px solid #000';
+    activePill.style.outlineOffset = '2px';
     activePill.style.transform = 'scale(1.05)';
   }
 
