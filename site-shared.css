@@ -714,10 +714,20 @@ svg{fill:#fff}.st0,.st2{fill:#fff;fill:transparent}.st1{fill:none;stroke:#a0a0a0
     }
 /* Etiquetas del filtro de Blog en mobile: que se acomoden en varias
    líneas (wrap) en vez de desbordar en una sola fila con scroll
-   horizontal, donde muchas quedaban invisibles fuera de pantalla. */
+   horizontal, donde muchas quedaban invisibles fuera de pantalla.
+   Reforzado apuntando también al id (#blogFiltersTrack) además de
+   la clase, por si algo con más especificidad lo estaba pisando. */
 @media screen and (max-width: 767px){
-  .blog-page .blog-content .blog-filter-cont .filters-track{
+  .blog-page .blog-content .blog-filter-cont .filters-track,
+  #blogFiltersTrack{
+    display: flex !important;
     flex-wrap: wrap !important;
     overflow: visible !important;
+    width: 100% !important;
+    max-width: 100vw !important;
+  }
+  .blog-page .blog-content .blog-filter-cont .filters-track .filter-pill,
+  #blogFiltersTrack .filter-pill{
+    flex-shrink: 0 !important;
   }
 }
