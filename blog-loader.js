@@ -101,6 +101,21 @@
     return pill;
   }
 
+  // Refuerza visualmente cuál filtro está activo (además de la
+  // clase .active-pill): como cada píldora ya trae su propio color
+  // de fondo puesto por JS, la clase sola no alcanza para notarse.
+  // Agregamos un anillo/sombra que sí se ve sin importar el color.
+  function markActiveFilterPill(track, activePill) {
+    track.querySelectorAll('.filter-pill').forEach(function (p) {
+      p.classList.remove('active-pill');
+      p.style.boxShadow = 'none';
+      p.style.transform = 'scale(1)';
+    });
+    activePill.classList.add('active-pill');
+    activePill.style.boxShadow = '0 0 0 2px #000';
+    activePill.style.transform = 'scale(1.05)';
+  }
+
   function renderBlogFilters(posts) {
     var track = document.getElementById('blogFiltersTrack');
     if (!track) return;
@@ -121,8 +136,11 @@
     }
     var title = stripHtml(post.title ? post.title.rendered : '');
 
-    var card = document.createElement('div');
+    // Toda la tarjeta es un único link real al post (imagen, título
+    // y texto incluidos), no solo el texto "Leer más".
+    var card = document.createElement('a');
     card.className = 'post-card';
+    card.href = post.link;
 
     var imgCont = document.createElement('div');
     imgCont.className = 'post-image-container';
@@ -150,16 +168,14 @@
     h4.textContent = title;
     contentDiv.appendChild(h4);
 
-    // Sin la clase "nav-link" a propósito: es un link real al post
-    // de WordPress, no debe interceptarse con el sistema de
-    // pestañas simuladas del resto del sitio.
-    var a = document.createElement('a');
-    a.href = post.link;
-    a.className = 'post-card-link';
+    // "Leer más" queda como texto decorativo (ya no es un <a>
+    // separado, porque ahora la tarjeta entera ya es el link).
+    var readMore = document.createElement('span');
+    readMore.className = 'post-card-link';
     var linkSpan = document.createElement('span');
     linkSpan.textContent = 'Leer más';
-    a.appendChild(linkSpan);
-    contentDiv.appendChild(a);
+    readMore.appendChild(linkSpan);
+    contentDiv.appendChild(readMore);
 
     card.appendChild(contentDiv);
     return card;
@@ -216,16 +232,23 @@
     track.addEventListener('click', function (e) {
       var pill = e.target.closest('.filter-pill');
       if (!pill) return;
-      track.querySelectorAll('.filter-pill').forEach(function (p) { p.classList.remove('active-pill'); });
-      pill.classList.add('active-pill');
+
+      markActiveFilterPill(track, pill);
+
       var isAll = pill.classList.contains('all-cats-filter-pill');
       var slug = pill.dataset.tagSlug || null;
 
       var grid = document.getElementById('blogGrid');
       var controls = document.getElementById('blogPaginationControls');
+      if (!grid || !controls) return;
+
+      // Se vuelve a leer la lista completa de tarjetas cada vez
+      // (no una referencia guardada de antes), para que "Todas las
+      // etiquetas" siempre pueda recuperar el listado completo sin
+      // depender de filtros anteriores.
       var items = Array.prototype.slice.call(grid.querySelectorAll('.post-card'));
       items.forEach(function (item) {
-        var match = isAll || (slug && item.querySelector('[data-tag-slug="' + slug + '"]'));
+        var match = isAll || (slug !== null && !!item.querySelector('[data-tag-slug="' + slug + '"]'));
         item.dataset.filteredOut = match ? 'false' : 'true';
       });
       blogPagination.page = 1;
