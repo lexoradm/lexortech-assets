@@ -43,8 +43,18 @@ svg{fill:#fff}.st0,.st2{fill:#fff;fill:transparent}.st1{fill:none;stroke:#a0a0a0
        100% del ancho de la ventana real, sin importar cuán angosto sea
        ese contenedor padre. Sin esto, todo lo que use 100vw / fondos de
        ancho completo se ve recortado por los costados. */
+    /* IMPORTANTE: "overflow-x: hidden" combinado con "overflow-y: visible"
+       NO funciona como parece: la spec de CSS obliga a que, si un eje no
+       es "visible" y el otro sí, el navegador fuerce el eje "visible" a
+       "auto" (no hay forma de evitarlo con overflow-y:visible ni !important).
+       Eso era lo que generaba el scroll vertical interno propio en html,
+       body y #app, superpuesto al scroll normal de la página ("doble
+       scroll"). La solución real es usar "overflow-x: clip" en vez de
+       "hidden": clip sí permite mantener overflow-y en "visible" sin que
+       el navegador lo convierta en auto. */
     html, body{
-      overflow-x: hidden;
+      overflow-x: clip;
+      overflow-y: visible;
     }
     #app{
       width: 100vw;
@@ -52,7 +62,8 @@ svg{fill:#fff}.st0,.st2{fill:#fff;fill:transparent}.st1{fill:none;stroke:#a0a0a0
       margin-left: calc(-50vw + 50%);
       margin-right: calc(-50vw + 50%);
       position: relative;
-      overflow-x: hidden;
+      overflow-x: clip;
+      overflow-y: visible;
     }
     /* El header es position:fixed, así que ya se posiciona contra la
        ventana real y no contra #app. Igual reforzamos por las dudas. */
