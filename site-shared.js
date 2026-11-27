@@ -165,6 +165,11 @@ document.addEventListener('click', function(e){
 });
 
 // ---- Romper límites verticales del bloque custom HTML (WordPress) ----
+// Además de quitar margin/padding/height fijos en los contenedores
+// ancestros, hay que quitarles también cualquier "overflow" que recorte
+// o genere scroll propio (overflow-y:auto / overflow:scroll / overflow:hidden
+// combinado con una altura fija), porque eso crea un scrollbar interno
+// separado del scroll normal de la página (el bug del "doble scroll").
 function breakVerticalLimits(){
   var el = document.getElementById('app');
   if (!el) return;
@@ -176,10 +181,19 @@ function breakVerticalLimits(){
     node.style.setProperty('padding-bottom', '0', 'important');
     node.style.setProperty('min-height', 'auto', 'important');
     node.style.setProperty('height', 'auto', 'important');
+    node.style.setProperty('max-height', 'none', 'important');
+    node.style.setProperty('overflow', 'visible', 'important');
+    node.style.setProperty('overflow-x', 'visible', 'important');
+    node.style.setProperty('overflow-y', 'visible', 'important');
     node = node.parentElement;
   }
   document.body.style.setProperty('margin-bottom', '0', 'important');
   document.body.style.setProperty('padding-bottom', '0', 'important');
+  document.body.style.setProperty('overflow-x', 'hidden', 'important');
+  document.body.style.setProperty('overflow-y', 'visible', 'important');
+  document.body.style.setProperty('height', 'auto', 'important');
+  document.documentElement.style.setProperty('overflow-y', 'visible', 'important');
+  document.documentElement.style.setProperty('height', 'auto', 'important');
 }
 
 // ---- Menú de puntos lateral (scroll-nav), solo existe en Home ----
