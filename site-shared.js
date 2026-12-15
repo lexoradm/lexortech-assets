@@ -23,7 +23,9 @@ function closeMobileMenu(){
 // a partir de la URL real (en vez de un data-page interno).
 function getCurrentTab(){
   var path = window.location.pathname.replace(/\/$/, ''); // sin barra final
-  if (path === '' || path === '/index.html') return 'home';
+  // "home" cubre tanto la versión español ("/" o "/index.html") como la
+  // versión inglesa ("/en"), que no tiene equivalente a "/servicios", etc.
+  if (path === '' || path === '/index.html' || path === '/en') return 'home';
   if (path.indexOf('/servicios') !== -1) return 'servicios';
   if (path.indexOf('/empresa') !== -1) return 'empresa';
   if (path.indexOf('/proyectos') !== -1) return 'proyectos';
@@ -165,23 +167,9 @@ document.addEventListener('click', function(e){
 });
 
 // ---- Romper límites verticales del bloque custom HTML (WordPress) ----
-// Además de quitar margin/padding/height fijos en los contenedores
-// ancestros, hay que quitarles también cualquier "overflow" que recorte
-// o genere scroll propio (overflow-y:auto / overflow:scroll / overflow:hidden
-// combinado con una altura fija), porque eso crea un scrollbar interno
-// separado del scroll normal de la página (el bug del "doble scroll").
 function breakVerticalLimits(){
   var el = document.getElementById('app');
   if (!el) return;
-  // OJO: "overflow-x: hidden" + "overflow-y: visible" NO es una combinación
-  // válida para el navegador: la spec de CSS obliga a convertir el eje
-  // "visible" en "auto" automáticamente, generando un scroll interno propio
-  // (el bug del "doble scroll"). La solución es usar "overflow-x: clip" en
-  // vez de "hidden", que sí permite mantener overflow-y en "visible".
-  el.style.setProperty('overflow-x', 'clip', 'important');
-  el.style.setProperty('overflow-y', 'visible', 'important');
-  el.style.setProperty('height', 'auto', 'important');
-  el.style.setProperty('max-height', 'none', 'important');
   var node = el.parentElement;
   while (node && node !== document.body && node !== document.documentElement){
     node.style.setProperty('margin-top', '0', 'important');
@@ -190,20 +178,10 @@ function breakVerticalLimits(){
     node.style.setProperty('padding-bottom', '0', 'important');
     node.style.setProperty('min-height', 'auto', 'important');
     node.style.setProperty('height', 'auto', 'important');
-    node.style.setProperty('max-height', 'none', 'important');
-    node.style.setProperty('overflow', 'visible', 'important');
-    node.style.setProperty('overflow-x', 'visible', 'important');
-    node.style.setProperty('overflow-y', 'visible', 'important');
     node = node.parentElement;
   }
   document.body.style.setProperty('margin-bottom', '0', 'important');
   document.body.style.setProperty('padding-bottom', '0', 'important');
-  document.body.style.setProperty('overflow-x', 'clip', 'important');
-  document.body.style.setProperty('overflow-y', 'visible', 'important');
-  document.body.style.setProperty('height', 'auto', 'important');
-  document.documentElement.style.setProperty('overflow-x', 'clip', 'important');
-  document.documentElement.style.setProperty('overflow-y', 'visible', 'important');
-  document.documentElement.style.setProperty('height', 'auto', 'important');
 }
 
 // ---- Menú de puntos lateral (scroll-nav), solo existe en Home ----
