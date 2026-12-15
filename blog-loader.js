@@ -1,243 +1,309 @@
 /*
- * site-shared.js
+ * blog-loader.js
  * ---------------------------------------------------------------
- * Script compartido por las 5 páginas del sitio (Home, Servicios,
- * Empresa, Proyectos, Blog). Se aloja acá (GitHub + jsDelivr) para
- * que el navegador lo descargue y cachee UNA sola vez, sin importar
- * cuántas de las 5 páginas visite el usuario.
+ * Carga automática de posts del Blog de LexorTech desde la REST
+ * API nativa de WordPress (no requiere ningún plugin adicional).
  *
- * Reemplaza al sistema anterior de "pestañas simuladas" (todo el
- * contenido en una sola página, mostrado/ocultado con JS): ahora
- * cada página es una URL real de WordPress, así que gran parte de
- * esa lógica de mostrar/ocultar ya no hace falta.
+ * CÓMO FUNCIONA:
+ * Este archivo es independiente del bloque HTML principal del
+ * sitio a propósito: si algo en este script fallara, no arrastra
+ * con él al resto de la página (header, pestañas, etc.), que
+ * seguirán funcionando igual.
+ *
+ * REQUISITOS EN EL HTML (ver instrucciones aparte):
+ * - Debe existir un contenedor <div id="blogFiltersTrack"> con al
+ *   menos la píldora "Todas las etiquetas" ya puesta.
+ * - Debe existir un contenedor <div id="blogGrid">.
+ * - Debe existir <div id="blogPaginationControls"> con la
+ *   estructura de 2 botones + un <span> en el medio.
+ * - Este archivo debe cargarse con <script src="..."></script>
+ *   DESPUÉS del script principal del sitio (el que ya trae el
+ *   sistema de pestañas), para que Blog exista como pestaña antes
+ *   de intentar llenarla.
+ *
+ * CONFIGURACIÓN:
+ * Antes de subir este archivo a producción, actualizá el valor de
+ * BLOG_CONFIG.siteBase más abajo con el dominio final del sitio.
  */
+(function () {
+  'use strict';
 
-function closeMobileMenu(){
-  var menu = document.getElementById('mbMenu');
-  var burger = document.getElementById('burgerBtn');
-  if (menu) menu.classList.remove('open-menu');
-  if (burger) burger.classList.remove('open-burger');
-}
+  // ------------------------------------------------------------
+  // CONFIGURACIÓN — actualizar acá cuando cambie el dominio
+  // ------------------------------------------------------------
+  // NOTA: se usa el formato "?rest_route=" en vez del formato
+  // "bonito" /wp-json/wp/v2/... porque en este servidor las reglas
+  // de reescritura de URLs (rewrite rules) no están andando bien
+  // para esa ruta específica (daba 404), algo común en instalaciones
+  // dentro de una subcarpeta. El formato ?rest_route= es una forma
+  // alternativa, igual de válida, que WordPress siempre entiende sin
+  // depender de esas reglas de reescritura.
+  var BLOG_CONFIG = {
+    siteBase: 'https://learning.lexortech.com/site-0-homelexorsite/',
+    postsPerPage: 12
+  };
 
-// Determina qué pestaña del menú corresponde a la página actual,
-// a partir de la URL real (en vez de un data-page interno).
-function getCurrentTab(){
-  var path = window.location.pathname.replace(/\/$/, ''); // sin barra final
-  // "home" cubre tanto la versión español ("/" o "/index.html") como la
-  // versión inglesa ("/en"), que no tiene equivalente a "/servicios", etc.
-  if (path === '' || path === '/index.html' || path === '/en') return 'home';
-  if (path.indexOf('/servicios') !== -1) return 'servicios';
-  if (path.indexOf('/empresa') !== -1) return 'empresa';
-  if (path.indexOf('/proyectos') !== -1) return 'proyectos';
-  if (path.indexOf('/blog') !== -1) return 'blog';
-  return null;
-}
-
-function updateUnderline(tab){
-  var underline = document.getElementById('currentNavItem');
-  if (!underline) return;
-  var track = underline.parentElement; // .max-width dentro de .border-bottom
-  var link = tab ? document.querySelector('.lg-nav .lg-navlink[data-tab="' + tab + '"]') : null;
-  if (!link || link.offsetParent === null){
-    underline.style.width = '0px';
-    underline.style.left = '-9999px';
-    return;
-  }
-  var linkRect = link.getBoundingClientRect();
-  var trackRect = track.getBoundingClientRect();
-  underline.style.width = linkRect.width + 'px';
-  underline.style.left = (linkRect.left - trackRect.left) + 'px';
-}
-
-function markActiveNav(){
-  var tab = getCurrentTab();
-  document.querySelectorAll('.nav-link[data-tab]').forEach(function(a){
-    var active = a.dataset.tab === tab;
-    a.classList.toggle('router-link-active', active);
-    a.classList.toggle('router-link-exact-active', active);
-  });
-  updateUnderline(tab);
-}
-
-window.addEventListener('resize', markActiveNav);
-
-document.addEventListener('click', function(e){
-  var burgerBtn = e.target.closest('#burgerBtn');
-  if (burgerBtn){
-    document.getElementById('mbMenu').classList.toggle('open-menu');
-    burgerBtn.classList.toggle('open-burger');
-    return;
-  }
-  var mbBg = e.target.closest('.mb-menu-bg');
-  if (mbBg){
-    closeMobileMenu();
-  }
-});
-
-// ---- Filtros + paginación para Proyectos (contenido estático) ----
-var proyectosPagination = { page: 1, pageSize: 9 };
-
-function applyProyectosFilter(scope, isAll, baseKey){
-  var items = Array.prototype.slice.call(scope.querySelectorAll('.proyecto'));
-  items.forEach(function(item){
-    var match = isAll || (baseKey && (
-      item.querySelector('.' + baseKey + '-filter-pill') ||
-      item.querySelector('.' + baseKey + '-pill')
-    ));
-    item.dataset.filteredOut = match ? 'false' : 'true';
-  });
-
-  var controls = scope.querySelector('.pagination-controls');
-  if (!controls) {
-    items.forEach(function(item){
-      item.style.display = item.dataset.filteredOut === 'true' ? 'none' : '';
-    });
-    return;
-  }
-  proyectosPagination.page = 1;
-  renderProyectosPage(items, controls);
-}
-
-function renderProyectosPage(items, controls){
-  var visible = items.filter(function(it){ return it.dataset.filteredOut !== 'true'; });
-  var pageSize = proyectosPagination.pageSize;
-  var totalPages = Math.max(1, Math.ceil(visible.length / pageSize));
-  if (proyectosPagination.page > totalPages) proyectosPagination.page = totalPages;
-  if (proyectosPagination.page < 1) proyectosPagination.page = 1;
-  var start = (proyectosPagination.page - 1) * pageSize;
-  var end = start + pageSize;
-
-  visible.forEach(function(item, idx){
-    item.style.display = (idx >= start && idx < end) ? '' : 'none';
-  });
-  items.forEach(function(item){
-    if (item.dataset.filteredOut === 'true') item.style.display = 'none';
-  });
-
-  var prevBtn = controls.children[0];
-  var pageSpan = controls.children[1];
-  var nextBtn = controls.children[2];
-  pageSpan.textContent = proyectosPagination.page + ' / ' + totalPages;
-  prevBtn.disabled = proyectosPagination.page <= 1;
-  nextBtn.disabled = proyectosPagination.page >= totalPages;
-}
-
-document.addEventListener('click', function(e){
-  var pill = e.target.closest('.filter-pill');
-  if (!pill) return;
-  var track = pill.closest('.filters-track');
-  track.querySelectorAll('.filter-pill').forEach(function(p){ p.classList.remove('active-pill'); });
-  pill.classList.add('active-pill');
-  var isAll = pill.className.indexOf('all-cats-filter-pill') !== -1;
-  var baseKey = null;
-  pill.classList.forEach(function(c){ if (c.endsWith('-filter-pill') && c !== 'all-cats-filter-pill' && c !== 'filter-pill') baseKey = c.replace('-filter-pill', ''); });
-  var scope = track.closest('section') || document;
-  applyProyectosFilter(scope, isAll, baseKey);
-});
-
-document.addEventListener('click', function(e){
-  var btn = e.target.closest('.pagination-controls button');
-  if (!btn || btn.disabled) return;
-  var controls = btn.closest('.pagination-controls');
-  var scope = controls.closest('section') || document;
-  var items = Array.prototype.slice.call(scope.querySelectorAll('.proyecto'));
-  var isPrev = btn === controls.children[0];
-  proyectosPagination.page += isPrev ? -1 : 1;
-  renderProyectosPage(items, controls);
-});
-
-// ---- Selector de servicios en Home ----
-document.addEventListener('click', function(e){
-  var servicio = e.target.closest('.servicios-selector-list .servicio');
-  if (!servicio) return;
-  var list = servicio.closest('.servicios-selector-list');
-  list.querySelectorAll('.servicio').forEach(function(s){ s.classList.remove('selected-service'); });
-  servicio.classList.add('selected-service');
-
-  var key = servicio.dataset.service;
-  if (!key) return;
-  var container = list.parentElement.querySelector('.servicio-content-container') || list.nextElementSibling;
-  if (!container) return;
-  container.querySelectorAll('[data-service-icon]').forEach(function(el){
-    el.classList.toggle('servicio-variant-active', el.dataset.serviceIcon === key);
-  });
-  container.querySelectorAll('[data-service-text]').forEach(function(el){
-    el.classList.toggle('servicio-variant-active', el.dataset.serviceText === key);
-  });
-});
-
-// ---- Romper límites verticales del bloque custom HTML (WordPress) ----
-function breakVerticalLimits(){
-  var el = document.getElementById('app');
-  if (!el) return;
-  var node = el.parentElement;
-  while (node && node !== document.body && node !== document.documentElement){
-    node.style.setProperty('margin-top', '0', 'important');
-    node.style.setProperty('margin-bottom', '0', 'important');
-    node.style.setProperty('padding-top', '0', 'important');
-    node.style.setProperty('padding-bottom', '0', 'important');
-    node.style.setProperty('min-height', 'auto', 'important');
-    node.style.setProperty('height', 'auto', 'important');
-    node = node.parentElement;
-  }
-  document.body.style.setProperty('margin-bottom', '0', 'important');
-  document.body.style.setProperty('padding-bottom', '0', 'important');
-}
-
-// ---- Menú de puntos lateral (scroll-nav), solo existe en Home ----
-(function(){
-  var nav = document.getElementById('scrollNav');
-  if (!nav) return;
-  var dots = Array.prototype.slice.call(nav.querySelectorAll('.dot'));
-
-  dots.forEach(function(dot){
-    dot.addEventListener('click', function(){
-      var targetId = dot.dataset.scrollTarget;
-      var target = document.getElementById(targetId);
-      if (!target) return;
-      target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    });
-  });
-
-  function updateActiveDot(){
-    var headerOffset = 60;
-    var current = dots[0];
-    dots.forEach(function(dot){
-      var target = document.getElementById(dot.dataset.scrollTarget);
-      if (!target) return;
-      var rect = target.getBoundingClientRect();
-      if (rect.top - headerOffset <= 0){
-        current = dot;
-      }
-    });
-    dots.forEach(function(dot){ dot.classList.toggle('active', dot === current); });
+  function buildApiUrl(route, extraParams) {
+    var url = BLOG_CONFIG.siteBase + '?rest_route=' + route;
+    if (extraParams) url += '&' + extraParams;
+    return url;
   }
 
-  window.addEventListener('scroll', updateActiveDot, { passive: true });
-  window.addEventListener('resize', updateActiveDot);
-  updateActiveDot();
-})();
+  // Colores fijos para etiquetas conocidas. Cualquier etiqueta
+  // nueva que no esté acá usa el estilo por defecto (borde negro,
+  // sin relleno), así que no hace falta tocar este archivo cada
+  // vez que se crea una etiqueta nueva en WordPress.
+  var TAG_COLOR_MAP = {
+    aprendizaje:    { bg: '#5be8ff', text: '#000' },
+    tecnologia:     { bg: '#f90',    text: '#000' },
+    innovacion:     { bg: '#ac0073', text: '#fff' },
+    tutoriales:     { bg: '#230d28', text: '#fff' },
+    investigacion:  { bg: '#1b223a', text: '#fff' }
+  };
+  var DEFAULT_TAG_STYLE = { bg: 'transparent', text: '#000', border: '1px solid #000' };
 
-function initPage(){
-  markActiveNav();
-  breakVerticalLimits();
-  if (window.AOS) AOS.init({ easing: 'ease', duration: 400, delay: 0 });
+  var blogPagination = { page: 1, pageSize: BLOG_CONFIG.postsPerPage };
 
-  // Inicializar filtro/paginación de Proyectos si están presentes
-  var proyectosSection = document.querySelector('.casos-exito-page');
-  if (proyectosSection){
-    var controls = proyectosSection.querySelector('.pagination-controls');
-    var items = Array.prototype.slice.call(proyectosSection.querySelectorAll('.proyecto'));
-    if (controls && items.length){
-      items.forEach(function(item){ item.dataset.filteredOut = 'false'; });
-      renderProyectosPage(items, controls);
+  function tagStyle(slug) {
+    return TAG_COLOR_MAP[slug] || DEFAULT_TAG_STYLE;
+  }
+
+  function getPostTags(post) {
+    if (!post._embedded || !post._embedded['wp:term']) return [];
+    var groups = post._embedded['wp:term'];
+    for (var i = 0; i < groups.length; i++) {
+      if (groups[i].length && groups[i][0].taxonomy === 'post_tag') return groups[i];
     }
+    return [];
   }
-}
 
-if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', initPage);
-} else {
-  initPage();
-}
-window.addEventListener('load', breakVerticalLimits);
+  function stripHtml(html) {
+    var tmp = document.createElement('div');
+    tmp.innerHTML = html;
+    return (tmp.textContent || tmp.innerText || '').trim();
+  }
+
+  // Construye una píldora (de filtro o de tarjeta) SIEMPRE con
+  // createElement/textContent, nunca con innerHTML + texto con
+  // etiquetas HTML embebidas — eso fue justamente lo que rompió la
+  // versión anterior al pegarse en WordPress.
+  function buildTagPill(name, slug, isFilter) {
+    var style = tagStyle(slug);
+    var pill = document.createElement('div');
+    pill.className = isFilter ? 'filter-pill' : 'post-tag';
+    pill.dataset.tagSlug = slug;
+    pill.style.backgroundColor = style.bg;
+    if (style.border) pill.style.border = style.border;
+    var span = document.createElement('span');
+    span.textContent = name;
+    span.style.color = style.text;
+    pill.appendChild(span);
+    return pill;
+  }
+
+  // Refuerza visualmente cuál filtro está activo (además de la
+  // clase .active-pill): como cada píldora ya trae su propio color
+  // de fondo puesto por JS, la clase sola no alcanza para notarse.
+  // Usamos "outline" (no "box-shadow") porque el contenedor de
+  // filtros tiene overflow:auto, que recorta el box-shadow pero
+  // nunca el outline.
+  function markActiveFilterPill(track, activePill) {
+    track.querySelectorAll('.filter-pill').forEach(function (p) {
+      p.classList.remove('active-pill');
+      p.style.outline = 'none';
+      p.style.outlineOffset = '0';
+      p.style.transform = 'scale(1)';
+    });
+    activePill.classList.add('active-pill');
+    activePill.style.outline = '3px solid #000';
+    activePill.style.outlineOffset = '2px';
+    activePill.style.transform = 'scale(1.05)';
+  }
+
+  function renderBlogFilters(posts) {
+    var track = document.getElementById('blogFiltersTrack');
+    if (!track) return;
+    var seen = {};
+    posts.forEach(function (p) {
+      getPostTags(p).forEach(function (t) { seen[t.slug] = t.name; });
+    });
+    Object.keys(seen).forEach(function (slug) {
+      track.appendChild(buildTagPill(seen[slug], slug, true));
+    });
+  }
+
+  function buildPostCard(post) {
+    var tags = getPostTags(post);
+    var imgUrl = '';
+    if (post._embedded && post._embedded['wp:featuredmedia'] && post._embedded['wp:featuredmedia'][0]) {
+      imgUrl = post._embedded['wp:featuredmedia'][0].source_url || '';
+    }
+    var title = stripHtml(post.title ? post.title.rendered : '');
+
+    // Toda la tarjeta es un único link real al post (imagen, título
+    // y texto incluidos), no solo el texto "Leer más".
+    var card = document.createElement('a');
+    card.className = 'post-card';
+    card.href = post.link;
+
+    var imgCont = document.createElement('div');
+    imgCont.className = 'post-image-container';
+    if (imgUrl) {
+      var img = document.createElement('img');
+      img.src = imgUrl;
+      img.alt = title;
+      img.className = 'post-image';
+      imgCont.appendChild(img);
+    }
+    card.appendChild(imgCont);
+
+    var contentDiv = document.createElement('div');
+    contentDiv.className = 'post-content';
+
+    var tagsCont = document.createElement('div');
+    tagsCont.className = 'tags-cont';
+    tags.forEach(function (t) {
+      tagsCont.appendChild(buildTagPill(t.name, t.slug, false));
+    });
+    contentDiv.appendChild(tagsCont);
+
+    var h4 = document.createElement('h4');
+    h4.className = 'post-card-title';
+    h4.textContent = title;
+    contentDiv.appendChild(h4);
+
+    // "Leer más" queda como texto decorativo (ya no es un <a>
+    // separado, porque ahora la tarjeta entera ya es el link).
+    var readMore = document.createElement('span');
+    readMore.className = 'post-card-link';
+    var linkSpan = document.createElement('span');
+    linkSpan.textContent = 'Leer más';
+    readMore.appendChild(linkSpan);
+    contentDiv.appendChild(readMore);
+
+    card.appendChild(contentDiv);
+    return card;
+  }
+
+  function renderBlogPage(items, controls) {
+    var visible = items.filter(function (it) { return it.dataset.filteredOut !== 'true'; });
+    var pageSize = blogPagination.pageSize;
+    var totalPages = Math.max(1, Math.ceil(visible.length / pageSize));
+    if (blogPagination.page > totalPages) blogPagination.page = totalPages;
+    if (blogPagination.page < 1) blogPagination.page = 1;
+    var start = (blogPagination.page - 1) * pageSize;
+    var end = start + pageSize;
+
+    visible.forEach(function (item, idx) {
+      item.style.display = (idx >= start && idx < end) ? '' : 'none';
+    });
+    items.forEach(function (item) {
+      if (item.dataset.filteredOut === 'true') item.style.display = 'none';
+    });
+
+    var prevBtn = controls.children[0];
+    var pageSpan = controls.children[1];
+    var nextBtn = controls.children[2];
+    pageSpan.textContent = blogPagination.page + ' / ' + totalPages;
+    prevBtn.disabled = blogPagination.page <= 1;
+    nextBtn.disabled = blogPagination.page >= totalPages;
+  }
+
+  function renderBlogGrid(posts) {
+    var grid = document.getElementById('blogGrid');
+    if (!grid) return;
+    grid.innerHTML = '';
+    posts.forEach(function (post) {
+      grid.appendChild(buildPostCard(post));
+    });
+
+    var controls = document.getElementById('blogPaginationControls');
+    if (!controls) return;
+    controls.style.display = '';
+    var items = Array.prototype.slice.call(grid.querySelectorAll('.post-card'));
+    items.forEach(function (item) { item.dataset.filteredOut = 'false'; });
+    blogPagination.page = 1;
+    renderBlogPage(items, controls);
+
+    wireUpFilterClicks();
+    wireUpPaginationClicks();
+  }
+
+  function wireUpFilterClicks() {
+    var track = document.getElementById('blogFiltersTrack');
+    if (!track || track.dataset.wired === 'true') return;
+    track.dataset.wired = 'true';
+    track.addEventListener('click', function (e) {
+      var pill = e.target.closest('.filter-pill');
+      if (!pill) return;
+
+      markActiveFilterPill(track, pill);
+
+      var isAll = pill.classList.contains('all-cats-filter-pill');
+      var slug = pill.dataset.tagSlug || null;
+
+      var grid = document.getElementById('blogGrid');
+      var controls = document.getElementById('blogPaginationControls');
+      if (!grid || !controls) return;
+
+      // Se vuelve a leer la lista completa de tarjetas cada vez
+      // (no una referencia guardada de antes), para que "Todas las
+      // etiquetas" siempre pueda recuperar el listado completo sin
+      // depender de filtros anteriores.
+      var items = Array.prototype.slice.call(grid.querySelectorAll('.post-card'));
+      items.forEach(function (item) {
+        var match = isAll || (slug !== null && !!item.querySelector('[data-tag-slug="' + slug + '"]'));
+        item.dataset.filteredOut = match ? 'false' : 'true';
+      });
+      blogPagination.page = 1;
+      renderBlogPage(items, controls);
+    });
+  }
+
+  function wireUpPaginationClicks() {
+    var controls = document.getElementById('blogPaginationControls');
+    if (!controls || controls.dataset.wired === 'true') return;
+    controls.dataset.wired = 'true';
+    controls.addEventListener('click', function (e) {
+      var btn = e.target.closest('button');
+      if (!btn || btn.disabled) return;
+      var grid = document.getElementById('blogGrid');
+      var items = Array.prototype.slice.call(grid.querySelectorAll('.post-card'));
+      var isPrev = btn === controls.children[0];
+      blogPagination.page += isPrev ? -1 : 1;
+      renderBlogPage(items, controls);
+    });
+  }
+
+  function loadBlogPosts() {
+    var grid = document.getElementById('blogGrid');
+    if (!grid) return; // el contenedor no está en esta página, no hacer nada
+
+    var url = buildApiUrl('/wp/v2/posts', '_embed&per_page=100');
+    fetch(url)
+      .then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      })
+      .then(function (posts) {
+        renderBlogFilters(posts);
+        renderBlogGrid(posts);
+      })
+      .catch(function (err) {
+        console.error('No se pudieron cargar los posts del blog:', err);
+        grid.textContent = '';
+        var errMsg = document.createElement('p');
+        errMsg.style.padding = '40px 0';
+        errMsg.style.textAlign = 'center';
+        errMsg.style.color = '#a0a0a0';
+        errMsg.textContent = 'No se pudieron cargar los posts en este momento.';
+        grid.appendChild(errMsg);
+      });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', loadBlogPosts);
+  } else {
+    loadBlogPosts();
+  }
+})();
