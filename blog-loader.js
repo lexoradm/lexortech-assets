@@ -43,6 +43,66 @@
     postsPerPage: 12
   };
 
+  // ------------------------------------------------------------
+  // IDIOMA — separación de posts ES / EN
+  // ------------------------------------------------------------
+  // Regla: cada post de WordPress pertenece a UN solo idioma.
+  //   - Posts en INGLÉS  -> llevan la etiqueta interna "Eng".
+  //   - Posts en ESPAÑOL -> NO llevan esa etiqueta (es el default).
+  // La página /blog (español) muestra solo los posts SIN "Eng"; la
+  // página /blog/en muestra solo los posts CON "Eng". La etiqueta
+  // "Eng" es solo un marcador interno: nunca se muestra (ni como
+  // filtro ni como píldora dentro de las tarjetas).
+  var LANG_TAG_SLUG = 'eng';
+
+  function getPageLang() {
+    var parts = window.location.pathname.split('/').filter(Boolean);
+    return (parts.indexOf('en') !== -1) ? 'en' : 'es';
+  }
+  var PAGE_LANG = getPageLang();
+
+  var I18N = {
+    es: {
+      readMore: 'Leer más',
+      loadError: 'No se pudieron cargar los posts en este momento.',
+      empty: 'Todavía no hay artículos publicados en español.'
+    },
+    en: {
+      readMore: 'Read more',
+      loadError: 'Posts could not be loaded right now.',
+      empty: 'There are no articles published in English yet.'
+    }
+  };
+  function t(key) { return I18N[PAGE_LANG][key]; }
+
+  // Nombres de etiqueta a mostrar en la versión inglesa, por si en
+  // WordPress la etiqueta de un post en inglés quedó con el nombre en
+  // español. Si la etiqueta ya está en inglés, no se toca. Se puede
+  // ampliar libremente (clave = slug de la etiqueta en WordPress).
+  var TAG_LABELS_EN = {
+    'tendencia': 'Trends',
+    'reflexiones': 'Insights',
+    'cultura-lexor': 'Lexor Culture'
+  };
+  function tagLabel(tag) {
+    return (PAGE_LANG === 'en' && TAG_LABELS_EN[tag.slug]) ? TAG_LABELS_EN[tag.slug] : tag.name;
+  }
+
+  function isLangTag(tag) {
+    return String(tag.slug || '').toLowerCase() === LANG_TAG_SLUG ||
+           String(tag.name || '').trim().toLowerCase() === LANG_TAG_SLUG;
+  }
+  function postIsEnglish(post) {
+    return getPostTags(post).some(isLangTag);
+  }
+  function postMatchesPageLang(post) {
+    return postIsEnglish(post) === (PAGE_LANG === 'en');
+  }
+  // Etiquetas que SÍ se muestran (todas menos la marca de idioma).
+  function getVisibleTags(post) {
+    return getPostTags(post).filter(function (t) { return !isLangTag(t); });
+  }
+
   function buildApiUrl(route, extraParams) {
     var url = BLOG_CONFIG.siteBase + '?rest_route=' + route;
     if (extraParams) url += '&' + extraParams;
@@ -125,7 +185,7 @@
     if (!track) return;
     var seen = {};
     posts.forEach(function (p) {
-      getPostTags(p).forEach(function (t) { seen[t.slug] = t.name; });
+      getVisibleTags(p).forEach(function (t) { seen[t.slug] = tagLabel(t); });
     });
     Object.keys(seen).forEach(function (slug) {
       track.appendChild(buildTagPill(seen[slug], slug, true));
@@ -133,7 +193,7 @@
   }
 
   function buildPostCard(post) {
-    var tags = getPostTags(post);
+    var tags = getVisibleTags(post);
     var imgUrl = '';
     if (post._embedded && post._embedded['wp:featuredmedia'] && post._embedded['wp:featuredmedia'][0]) {
       imgUrl = post._embedded['wp:featuredmedia'][0].source_url || '';
@@ -163,7 +223,7 @@
     var tagsCont = document.createElement('div');
     tagsCont.className = 'tags-cont';
     tags.forEach(function (t) {
-      tagsCont.appendChild(buildTagPill(t.name, t.slug, false));
+      tagsCont.appendChild(buildTagPill(tagLabel(t), t.slug, false));
     });
     contentDiv.appendChild(tagsCont);
 
@@ -177,7 +237,7 @@
     var readMore = document.createElement('span');
     readMore.className = 'post-card-link';
     var linkSpan = document.createElement('span');
-    linkSpan.textContent = 'Leer más';
+    linkSpan.textContent = t('readMore');
     readMore.appendChild(linkSpan);
     contentDiv.appendChild(readMore);
 
@@ -286,6 +346,18 @@
         return res.json();
       })
       .then(function (posts) {
+        // Solo los posts del idioma de esta página.
+        posts = posts.filter(postMatchesPageLang);
+        if (!posts.length) {
+          grid.textContent = '';
+          var emptyMsg = document.createElement('p');
+          emptyMsg.style.padding = '40px 0';
+          emptyMsg.style.textAlign = 'center';
+          emptyMsg.style.color = '#a0a0a0';
+          emptyMsg.textContent = t('empty');
+          grid.appendChild(emptyMsg);
+          return;
+        }
         renderBlogFilters(posts);
         renderBlogGrid(posts);
       })
@@ -296,7 +368,7 @@
         errMsg.style.padding = '40px 0';
         errMsg.style.textAlign = 'center';
         errMsg.style.color = '#a0a0a0';
-        errMsg.textContent = 'No se pudieron cargar los posts en este momento.';
+        errMsg.textContent = t('loadError');
         grid.appendChild(errMsg);
       });
   }
