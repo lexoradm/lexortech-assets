@@ -50,14 +50,15 @@
   //   - Posts en INGLÉS  -> llevan la etiqueta interna "Eng".
   //   - Posts en ESPAÑOL -> NO llevan esa etiqueta (es el default).
   // La página /blog (español) muestra solo los posts SIN "Eng"; la
-  // página /blog/en muestra solo los posts CON "Eng". La etiqueta
+  // página /blog-en muestra solo los posts CON "Eng". La etiqueta
   // "Eng" es solo un marcador interno: nunca se muestra (ni como
   // filtro ni como píldora dentro de las tarjetas).
   var LANG_TAG_SLUG = 'eng';
 
   function getPageLang() {
     var parts = window.location.pathname.split('/').filter(Boolean);
-    return (parts.indexOf('en') !== -1) ? 'en' : 'es';
+    var isEn = parts.indexOf('en') !== -1 || parts.some(function (p) { return /-en$/i.test(p); });
+    return isEn ? 'en' : 'es';
   }
   var PAGE_LANG = getPageLang();
 
