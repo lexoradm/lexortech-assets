@@ -166,6 +166,89 @@ document.addEventListener('click', function(e){
   });
 });
 
+// ---- Selector de idioma ES / EN (botón arriba a la izquierda del header) ----
+// Cada página tiene su equivalente real en el otro idioma:
+//   ES: /  /servicios  /empresa  /proyectos  /blog
+//   EN: /en  /servicios/en  /empresa/en  /proyectos/en  /blog/en
+// Los posts del blog son un caso aparte: el slug cambia entre idiomas
+// (ej. /es/blog/resistenciasilenciosa  <->  /en/blog/Evitarcapacitarse),
+// por eso se mantiene esta tabla de equivalencias. AL PUBLICAR UN POST
+// NUEVO (o su versión en el otro idioma) hay que agregar una línea acá.
+// Si un post no está en la tabla, el botón lleva al listado del blog
+// del otro idioma (nunca a una página rota). Comparación sin distinguir
+// mayúsculas/minúsculas.
+var LX_PAGE_PATHS = {
+  home:      { es: '/',          en: '/en' },
+  servicios: { es: '/servicios', en: '/servicios/en' },
+  empresa:   { es: '/empresa',   en: '/empresa/en' },
+  proyectos: { es: '/proyectos', en: '/proyectos/en' },
+  blog:      { es: '/blog',      en: '/blog/en' }
+};
+var LX_POST_SLUGS = [
+  // [ slug en español,        slug en inglés ]
+  ['IAInstruccional',          'IAInstruccional'],
+  ['divertidovsrelevante',     'Divertidorelevante'],
+  ['projectmanagement',        'Proyectosdegranescala'],
+  ['freelancevsinhouse',       'Freelancevsinhouse'],
+  ['iaenformacion',            'IAenformacioncorporativa'],
+  ['resistenciasilenciosa',    'Evitarcapacitarse']
+];
+
+function getCurrentLang(){
+  var parts = window.location.pathname.split('/').filter(Boolean);
+  return parts.indexOf('en') !== -1 ? 'en' : 'es';
+}
+
+function getLangSwitchUrl(target){
+  var path = window.location.pathname.replace(/\/$/, '');
+  // 1) Post individual: /es/blog/<slug> o /en/blog/<slug>
+  var m = path.match(/^\/(es|en)\/blog\/([^\/]+)$/i);
+  if (m){
+    var from = m[1].toLowerCase() === 'en' ? 1 : 0;
+    var to   = target === 'en' ? 1 : 0;
+    var slug = m[2].toLowerCase();
+    for (var i = 0; i < LX_POST_SLUGS.length; i++){
+      if (LX_POST_SLUGS[i][from].toLowerCase() === slug){
+        return '/' + target + '/blog/' + LX_POST_SLUGS[i][to];
+      }
+    }
+    return LX_PAGE_PATHS.blog[target]; // sin equivalente conocido: listado del blog
+  }
+  // 2) Una de las 5 páginas principales
+  var tab = getCurrentTab() || 'home';
+  return LX_PAGE_PATHS[tab][target];
+}
+
+function setupLangSwitcher(){
+  var sw = document.querySelector('.lang-switcher');
+  if (!sw) return;
+  var current = getCurrentLang();
+  // Estado visual coherente con la URL real (por si el HTML quedó desfasado).
+  sw.classList.toggle('en-active', current === 'en');
+  sw.classList.toggle('es-active', current === 'es');
+  sw.querySelectorAll('.lang-selector').forEach(function(btn){
+    var lang = (btn.textContent || '').trim().toLowerCase();
+    btn.classList.toggle('current-lang', lang === current);
+    btn.setAttribute('role', 'link');
+    btn.setAttribute('tabindex', '0');
+    btn.setAttribute('aria-label', lang === 'en' ? 'English' : 'Español');
+  });
+}
+
+function handleLangSwitch(e){
+  var btn = e.target.closest('.lang-switcher .lang-selector');
+  if (!btn) return;
+  var target = (btn.textContent || '').trim().toLowerCase();
+  if (target !== 'es' && target !== 'en') return;
+  if (target === getCurrentLang()) return; // ya estás en ese idioma
+  e.preventDefault();
+  window.location.href = getLangSwitchUrl(target);
+}
+document.addEventListener('click', handleLangSwitch);
+document.addEventListener('keydown', function(e){
+  if (e.key === 'Enter' || e.key === ' ') handleLangSwitch(e);
+});
+
 // ---- Romper límites verticales del bloque custom HTML (WordPress) ----
 function breakVerticalLimits(){
   var el = document.getElementById('app');
@@ -220,6 +303,7 @@ function breakVerticalLimits(){
 
 function initPage(){
   markActiveNav();
+  setupLangSwitcher();
   breakVerticalLimits();
   if (window.AOS) AOS.init({ easing: 'ease', duration: 400, delay: 0 });
 
