@@ -169,7 +169,7 @@ document.addEventListener('click', function(e){
 // ---- Selector de idioma ES / EN (botón arriba a la izquierda del header) ----
 // Cada página tiene su equivalente real en el otro idioma:
 //   ES: /  /servicios  /empresa  /proyectos  /blog
-//   EN: /en  /servicios/en  /empresa/en  /proyectos/en  /blog/en
+//   EN: /en  /servicios-en  /empresa-en  /proyectos-en  /blog-en
 // Los posts del blog son un caso aparte: el slug cambia entre idiomas
 // (ej. /es/blog/resistenciasilenciosa  <->  /en/blog/Evitarcapacitarse),
 // por eso se mantiene esta tabla de equivalencias. AL PUBLICAR UN POST
@@ -179,10 +179,10 @@ document.addEventListener('click', function(e){
 // mayúsculas/minúsculas.
 var LX_PAGE_PATHS = {
   home:      { es: '/',          en: '/en' },
-  servicios: { es: '/servicios', en: '/servicios/en' },
-  empresa:   { es: '/empresa',   en: '/empresa/en' },
-  proyectos: { es: '/proyectos', en: '/proyectos/en' },
-  blog:      { es: '/blog',      en: '/blog/en' }
+  servicios: { es: '/servicios', en: '/servicios-en' },
+  empresa:   { es: '/empresa',   en: '/empresa-en' },
+  proyectos: { es: '/proyectos', en: '/proyectos-en' },
+  blog:      { es: '/blog',      en: '/blog-en' }
 };
 var LX_POST_SLUGS = [
   // [ slug en español,        slug en inglés ]
@@ -196,7 +196,9 @@ var LX_POST_SLUGS = [
 
 function getCurrentLang(){
   var parts = window.location.pathname.split('/').filter(Boolean);
-  return parts.indexOf('en') !== -1 ? 'en' : 'es';
+  // Inglés: "/en" (home), "/<pagina>-en" (ej. /empresa-en) o "/en/blog/<slug>" (posts)
+  var isEn = parts.indexOf('en') !== -1 || parts.some(function(p){ return /-en$/i.test(p); });
+  return isEn ? 'en' : 'es';
 }
 
 function getLangSwitchUrl(target){
